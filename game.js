@@ -342,27 +342,120 @@
     return Math.hypot(bx - ax, by - ay);
   }
 
-  function rectCircleCollide(rect, cx, cy, r) {
-    const nx = clamp(cx, rect.x, rect.x + rect.w);
-    const ny = clamp(cy, rect.y, rect.y + rect.h);
-    return Math.hypot(cx - nx, cy - ny) < r;
-  }
+  // Reusable collision utilities for walls, closed doors, future objects & hazards
+  const Collision = {
+    circleRect(cx, cy, r, rect) {
+      const nx = clamp(cx, rect.x, rect.x + rect.w);
+      const ny = clamp(cy, rect.y, rect.y + rect.h);
+      const dx = cx - nx;
+      const dy = cy - ny;
+      return dx * dx + dy * dy < r * r;
+    },
 
-  function moveWithCollisions(entity, dx, dy) {
-    entity.x += dx;
-    for (const w of walls) {
-      if (rectCircleCollide(w, entity.x, entity.y, entity.r)) {
-        entity.x -= dx;
-        break;
+    circleCircle(ax, ay, ar, bx, by, br) {
+      const dx = bx - ax;
+      const dy = by - ay;
+      const rr = ar + br;
+      return dx * dx + dy * dy < rr * rr;
+    },
+
+    // Returns the solid sliding panel rectangles for a door while it is closed or closing
+    doorPanels(door) {
+      if (door.openAmt >= 0.85 && !door.locked) return [];
+      const panels = [];
+      if (door.axis === "h") {
+        const half = door.w / 2;
+        const slide = door.locked ? 0 : door.openAmt * (half - 4);
+        const pw = half - slide;
+        if (pw > 1) {
+          panels.push({ x: door.x, y: door.y, w: pw, h: door.h });
+          panels.push({ x: door.x + half + slide, y: door.y, w: pw, h: door.h });
+        }
+      } else {
+        const half = door.h / 2;
+        const slide = door.locked ? 0 : door.openAmt * (half - 4);
+        const ph = half - slide;
+        if (ph > 1) {
+          panels.push({ x: door.x, y: door.y, w: door.w, h: ph });
+          panels.push({ x: door.x, y: door.y + half + slide, w: door.w, h: ph });
+        }
       }
-    }
-    entity.y += dy;
-    for (const w of walls) {
-      if (rectCircleCollide(w, entity.x, entity.y, entity.r)) {
-        entity.y -= dy;
-        break;
+      return panels;
+    },
+
+    // Collects all solid AABBs (walls, closed doors, and any extra object arrays)
+    getSolidRects(extraRects = []) {
+      const solids = walls.slice();
+      for (const d of doors) {
+        if (!d.openAmt || d.openAmt < 0.85 || d.locked) {
+          solids.push(...Collision.doorPanels(d));
+        }
       }
+      if (!exitDoor.open) solids.push(exitDoor);
+      for (const r of extraRects) solids.push(r);
+      return solids;
+    },
+
+    // Pushes a circular entity cleanly out of any overlapping AABBs
+    resolveCircleRects(entity, rects) {
+      for (const rect of rects) {
+        const nx = clamp(entity.x, rect.x, rect.x + rect.w);
+        const ny = clamp(entity.y, rect.y, rect.y + rect.h);
+        const dx = entity.x - nx;
+        const dy = entity.y - ny;
+        const dSq = dx * dx + dy * dy;
+
+        if (dSq < entity.r * entity.r) {
+          if (dSq > 0.0001) {
+            const d = Math.sqrt(dSq);
+            const overlap = entity.r - d;
+            entity.x += (dx / d) * overlap;
+            entity.y += (dy / d) * overlap;
+          } else {
+            // Center is inside rect: push out along nearest edge
+            const left = entity.x - rect.x;
+            const right = rect.x + rect.w - entity.x;
+            const top = entity.y - rect.y;
+            const bottom = rect.y + rect.h - entity.y;
+            const minEdge = Math.min(left, right, top, bottom);
+            if (minEdge === left) entity.x = rect.x - entity.r;
+            else if (minEdge === right) entity.x = rect.x + rect.w + entity.r;
+            else if (minEdge === top) entity.y = rect.y - entity.r;
+            else entity.y = rect.y + rect.h + entity.r;
+          }
+        }
+      }
+    },
+
+    // Checks a circular entity against any mix of rect {x,y,w,h} or circle {x,y,r} targets
+    hitsAny(cx, cy, r, targets) {
+      for (const t of targets) {
+        if (typeof t.w === "number" && typeof t.h === "number") {
+          if (Collision.circleRect(cx, cy, r, t)) return t;
+        } else if (typeof t.r === "number") {
+          if (Collision.circleCircle(cx, cy, r, t.x, t.y, t.r)) return t;
+        }
+      }
+      return null;
+    },
+  };
+
+  function moveWithCollisions(entity, dx, dy, extraRects = []) {
+    const solids = Collision.getSolidRects(extraRects);
+    const maxStep = 6;
+    const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / maxStep));
+    const sx = dx / steps;
+    const sy = dy / steps;
+
+    for (let i = 0; i < steps; i++) {
+      entity.x += sx;
+      entity.y += sy;
+      Collision.resolveCircleRects(entity, solids);
     }
+
+    // Clamp inside outer playable bounds as a final safety net
+    entity.x = clamp(entity.x, 20 + entity.r, W - 20 - entity.r);
+    entity.y = clamp(entity.y, 20 + entity.r, H - 20 - entity.r);
   }
 
   function triggerPulse() {
