@@ -48,27 +48,81 @@
   const keys = new Set();
   const mouse = { x: W / 2, y: H / 2 };
 
-  // World geometry (walls & obstacles)
+  // World geometry: outer walls + connected rooms & corridors (960x600 single screen)
   const walls = [
-    // Outer boundary
-    { x: 0, y: 0, w: W, h: 24 },
-    { x: 0, y: H - 24, w: W, h: 24 },
-    { x: 0, y: 0, w: 24, h: H },
-    { x: W - 24, y: 0, w: 24, h: H },
+    // Outer boundary (20px thick)
+    { x: 0, y: 0, w: W, h: 20 },
+    { x: 0, y: H - 20, w: W, h: 20 },
+    { x: 0, y: 0, w: 20, h: H },
+    { x: W - 20, y: 0, w: 20, h: H },
 
-    // Concrete pillars & shelving units
-    { x: 185, y: 120, w: 48, h: 120 },
-    { x: 185, y: 365, w: 120, h: 46 },
-    { x: 440, y: 165, w: 80, h: 80 },
-    { x: 440, y: 390, w: 80, h: 46 },
-    { x: 675, y: 120, w: 120, h: 46 },
-    { x: 725, y: 330, w: 48, h: 140 },
-    { x: 325, y: 270, w: 50, h: 50 },
-    { x: 600, y: 270, w: 50, h: 50 },
+    // Upper wing vertical dividers (x=290 and x=670) with doorway gaps
+    // Left divider (Generator Room <-> North Lobby)
+    { x: 282, y: 20, w: 16, h: 68 },
+    { x: 282, y: 158, w: 16, h: 62 },
+    // Right divider (North Lobby <-> Radio Lab)
+    { x: 662, y: 20, w: 16, h: 68 },
+    { x: 662, y: 158, w: 16, h: 62 },
+
+    // Upper wing horizontal walls (y=220) separating rooms from central corridor
+    { x: 20, y: 212, w: 92, h: 16 },
+    { x: 184, y: 212, w: 224, h: 16 },
+    { x: 552, y: 212, w: 224, h: 16 },
+    { x: 848, y: 212, w: 92, h: 16 },
+
+    // Lower wing horizontal walls (y=360) separating central corridor from lower rooms
+    { x: 20, y: 360, w: 92, h: 16 },
+    { x: 184, y: 360, w: 224, h: 16 },
+    { x: 552, y: 360, w: 224, h: 16 },
+    { x: 848, y: 360, w: 92, h: 16 },
+
+    // Lower wing vertical dividers (x=290 and x=670) with doorway gaps
+    // Left divider (Storage Vault <-> Entry Hall)
+    { x: 282, y: 376, w: 16, h: 58 },
+    { x: 282, y: 506, w: 16, h: 74 },
+    // Right divider (Entry Hall <-> Boiler Room)
+    { x: 662, y: 376, w: 16, h: 58 },
+    { x: 662, y: 506, w: 16, h: 74 },
+
+    // Central corridor support pillars (line-of-sight blockers)
+    { x: 356, y: 274, w: 36, h: 36 },
+    { x: 568, y: 274, w: 36, h: 36 },
+    // Small cover props in rooms
+    { x: 66, y: 66, w: 46, h: 72 },   // Generator unit
+    { x: 816, y: 68, w: 72, h: 42 },  // Radio console
+    { x: 68, y: 452, w: 84, h: 32 },  // Storage rack
+    { x: 818, y: 444, w: 54, h: 78 }, // Boiler tank
+  ];
+
+  // Interior sliding steel doors linking rooms & corridors
+  const doors = [
+    // Horizontal doors (between corridors and upper/lower rooms)
+    { x: 112, y: 215, w: 72, h: 10, axis: "h", openAmt: 0 },
+    { x: 408, y: 215, w: 144, h: 10, axis: "h", openAmt: 0 },
+    { x: 776, y: 215, w: 72, h: 10, axis: "h", openAmt: 0 },
+    { x: 112, y: 363, w: 72, h: 10, axis: "h", openAmt: 0 },
+    { x: 408, y: 363, w: 144, h: 10, axis: "h", openAmt: 0 },
+    { x: 776, y: 363, w: 72, h: 10, axis: "h", openAmt: 0 },
+    // Vertical doors (between side rooms and north/south halls)
+    { x: 285, y: 88, w: 10, h: 70, axis: "v", openAmt: 0 },
+    { x: 665, y: 88, w: 10, h: 70, axis: "v", openAmt: 0 },
+    { x: 285, y: 434, w: 10, h: 72, axis: "v", openAmt: 0 },
+    { x: 665, y: 434, w: 10, h: 72, axis: "v", openAmt: 0 },
+  ];
+
+  // Painted floor labels & room tint zones
+  const rooms = [
+    { name: "GEN-01", x: 20, y: 20, w: 262, h: 192, tint: "rgba(32, 42, 36, 0.28)" },
+    { name: "NORTH LOBBY", x: 298, y: 20, w: 364, h: 192, tint: "rgba(22, 28, 32, 0.22)" },
+    { name: "RADIO LAB", x: 678, y: 20, w: 262, h: 192, tint: "rgba(26, 36, 42, 0.28)" },
+    { name: "CORRIDOR", x: 20, y: 228, w: 920, h: 132, tint: "rgba(18, 22, 24, 0.34)" },
+    { name: "STORAGE", x: 20, y: 376, w: 262, h: 204, tint: "rgba(36, 32, 28, 0.28)" },
+    { name: "ENTRY HALL", x: 298, y: 376, w: 364, h: 204, tint: "rgba(22, 28, 32, 0.22)" },
+    { name: "BOILER", x: 678, y: 376, w: 262, h: 204, tint: "rgba(42, 28, 26, 0.28)" },
   ];
 
   // Exit bulkhead door (top center)
-  const exitDoor = { x: W / 2 - 48, y: 20, w: 96, h: 16, open: false };
+  const exitDoor = { x: W / 2 - 48, y: 16, w: 96, h: 16, open: false };
 
   let player;
   let stalker;
@@ -217,21 +271,27 @@
       stunTimer: 0,
       patrolIndex: 0,
       patrolPoints: [
-        { x: 100, y: 95 },
-        { x: 860, y: 95 },
-        { x: 860, y: 505 },
-        { x: 100, y: 505 },
-        { x: 480, y: 310 },
+        { x: 148, y: 140 },
+        { x: 148, y: 292 },
+        { x: 480, y: 292 },
+        { x: 812, y: 292 },
+        { x: 812, y: 140 },
+        { x: 480, y: 120 },
+        { x: 480, y: 292 },
+        { x: 148, y: 420 },
+        { x: 812, y: 420 },
       ],
       visibleAlpha: 0.25,
     };
 
     relays = [
-      { id: 1, x: 96, y: 180, progress: 0, tuned: false, freq: "91.3" },
-      { id: 2, x: 865, y: 180, progress: 0, tuned: false, freq: "94.7" },
-      { id: 3, x: 110, y: 495, progress: 0, tuned: false, freq: "99.1" },
-      { id: 4, x: 855, y: 495, progress: 0, tuned: false, freq: "103.5" },
+      { id: 1, x: 196, y: 92, progress: 0, tuned: false, freq: "91.3" },   // GEN-01
+      { id: 2, x: 752, y: 120, progress: 0, tuned: false, freq: "94.7" },  // RADIO LAB
+      { id: 3, x: 196, y: 516, progress: 0, tuned: false, freq: "99.1" },  // STORAGE
+      { id: 4, x: 754, y: 500, progress: 0, tuned: false, freq: "103.5" }, // BOILER
     ];
+
+    for (const d of doors) d.openAmt = 0;
 
     updateHud();
   }
@@ -514,6 +574,16 @@
       if (pulseWave.r >= pulseWave.maxR) pulseWave = null;
     }
 
+    // Smoothly slide interior doors open when player or stalker approaches
+    for (const d of doors) {
+      const cx = d.x + d.w / 2;
+      const cy = d.y + d.h / 2;
+      const near =
+        dist(player.x, player.y, cx, cy) < 76 || dist(stalker.x, stalker.y, cx, cy) < 76;
+      const target = near ? 1 : 0;
+      d.openAmt += (target - d.openAmt) * Math.min(1, dt * 8);
+    }
+
     // Update particles
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
@@ -556,6 +626,44 @@
       ctx.moveTo(0, y);
       ctx.lineTo(W, y);
       ctx.stroke();
+    }
+
+    // Room floor tint zones & painted stencil labels
+    ctx.font = "bold 12px Courier New, monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (const rm of rooms) {
+      ctx.fillStyle = rm.tint;
+      ctx.fillRect(rm.x, rm.y, rm.w, rm.h);
+      ctx.fillStyle = "rgba(180, 210, 195, 0.14)";
+      ctx.fillText(rm.name, rm.x + rm.w / 2, rm.y + rm.h / 2);
+    }
+
+    // Interior sliding steel doors
+    for (const d of doors) {
+      // Door frame track
+      ctx.fillStyle = "#0e1215";
+      ctx.fillRect(d.x, d.y, d.w, d.h);
+
+      if (d.axis === "h") {
+        const half = d.w / 2;
+        const slide = d.openAmt * (half - 4);
+        ctx.fillStyle = "#4d5961";
+        ctx.fillRect(d.x, d.y + 1, half - slide, d.h - 2);
+        ctx.fillRect(d.x + half + slide, d.y + 1, half - slide, d.h - 2);
+        ctx.fillStyle = "#c9973b";
+        ctx.fillRect(d.x + half - slide - 3, d.y + 1, 3, d.h - 2);
+        ctx.fillRect(d.x + half + slide, d.y + 1, 3, d.h - 2);
+      } else {
+        const half = d.h / 2;
+        const slide = d.openAmt * (half - 4);
+        ctx.fillStyle = "#4d5961";
+        ctx.fillRect(d.x + 1, d.y, d.w - 2, half - slide);
+        ctx.fillRect(d.x + 1, d.y + half + slide, d.w - 2, half - slide);
+        ctx.fillStyle = "#c9973b";
+        ctx.fillRect(d.x + 1, d.y + half - slide - 3, d.w - 2, 3);
+        ctx.fillRect(d.x + 1, d.y + half + slide, d.w - 2, 3);
+      }
     }
 
     // Exit bulkhead door
