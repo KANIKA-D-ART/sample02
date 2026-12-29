@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Basement Signal</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-shell">
+    <canvas id="game-canvas" width="960" height="600"></canvas>
+
+    <!-- Atmospheric overlays -->
+    <div class="crt-scanlines" aria-hidden="true"></div>
+    <div class="vignette" aria-hidden="true"></div>
+    <div id="danger-flash" aria-hidden="true"></div>
+
+    <!-- In-game HUD -->
+    <div id="hud" class="hidden">
+      <div class="hud-top">
+        <div class="hud-card">
+          <span class="label">SIGNAL</span>
+          <span id="relay-count">0 / 4</span>
+        </div>
+        <div class="hud-card">
+          <span class="label">FREQ</span>
+          <span id="signal-freq">88.1 MHz</span>
+        </div>
+        <div class="hud-card">
+          <span class="label">TIME</span>
+          <span id="timer">00:00</span>
+        </div>
+      </div>
+
+      <div class="hud-bottom">
+        <div class="bar-group">
+          <span class="label">BATTERY</span>
+          <div class="bar"><div id="battery-fill" class="fill battery"></div></div>
+        </div>
+        <div class="bar-group">
+          <span class="label">STAMINA</span>
+          <div class="bar"><div id="stamina-fill" class="fill stamina"></div></div>
+        </div>
+        <div class="bar-group">
+          <span class="label">PULSE</span>
+          <div class="bar"><div id="pulse-fill" class="fill pulse"></div></div>
+        </div>
+      </div>
+
+      <div id="prompt" class="prompt hidden"></div>
+    </div>
+
+    <!-- Title / Start overlay -->
+    <div id="start-screen" class="overlay">
+      <div class="overlay-box">
+        <p class="eyebrow">CH-04 // EMERGENCY BROADCAST</p>
+        <h1>BASEMENT SIGNAL</h1>
+        <p class="subtitle">
+          Tune all 4 relays to lock the distress signal, then reach the bulkhead exit.
+          Something in the dark listens to the static.
+        </p>
+        <div class="controls-grid">
+          <div><kbd>WASD</kbd> / <kbd>Arrows</kbd> Move</div>
+          <div><kbd>Mouse</kbd> Aim Flashlight</div>
+          <div><kbd>E</kbd> / <kbd>Space</kbd> Hold to Tune</div>
+          <div><kbd>Shift</kbd> Sprint (Loud)</div>
+          <div><kbd>F</kbd> / <kbd>RMB</kbd> Toggle Light</div>
+          <div><kbd>Q</kbd> / <kbd>LMB</kbd> Signal Pulse</div>
+        </div>
+        <button id="start-btn" type="button">ENTER BASEMENT</button>
+      </div>
+    </div>
+
+    <!-- Game Over / Win overlay -->
+    <div id="end-screen" class="overlay hidden">
+      <div class="overlay-box">
+        <p id="end-eyebrow" class="eyebrow">TRANSMISSION LOST</p>
+        <h1 id="end-title">SIGNAL SEVERED</h1>
+        <p id="end-message" class="subtitle">It found you in the static.</p>
+        <div class="stats-row">
+          <div><span class="label">RELAYS</span><strong id="end-relays">0 / 4</strong></div>
+          <div><span class="label">TIME</span><strong id="end-time">00:00</strong></div>
+        </div>
+        <button id="restart-btn" type="button">TRY AGAIN</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
